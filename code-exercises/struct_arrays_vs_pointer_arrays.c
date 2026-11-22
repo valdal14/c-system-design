@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <assert.h>
+#include <stddef.h>
 
 typedef struct Drone
 {
@@ -19,13 +20,13 @@ int main(void)
     assert(sizeof(pointers) == 32); // 8 (size of a pointer) x 4 = 32 
     printf("sizeof values = %zu\n", sizeof(values));
     printf("sizeof pointers = %zu\n", sizeof(pointers));
-    // measuring the stride
-    uint8_t values_stride = (char *)&values[1] - (char *)&values[0];
-    printf("values_stride: %d\n", values_stride);
+    // measuring the stride by subtracting the pointers
+    ptrdiff_t values_stride = (char *)&values[1] - (char *)&values[0];
+    printf("values_stride: %td\n", values_stride);
     assert(values_stride == 16);
 
-    uint8_t pointers_stride = (char *)&pointers[1] - (char *)&pointers[0];
-    printf("pointers_stride: %d\n", pointers_stride);
+    ptrdiff_t pointers_stride = (char *)&pointers[1] - (char *)&pointers[0];
+    printf("pointers_stride: %td\n", pointers_stride);
     assert(pointers_stride == 8);
 
     // Asserting the NULL pointers 
