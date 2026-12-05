@@ -35,7 +35,8 @@ struct SensorTable
 struct Cache
 {
     struct SensorTable *table;
-    struct Sensor *olderReading;
+    struct Sensor *old;
+    struct Sensor *new;
     size_t max_memory;
     size_t memory_allocated;
     size_t max_sensors;
@@ -69,7 +70,7 @@ int main(void)
     
     assert(sizeof(struct Sensor) == 32);
     assert(sizeof(struct SensorTable) == 8);
-    assert(sizeof(struct Cache) == 48);
+    assert(sizeof(struct Cache) == 56);
     /// ----------------------------------------------------------------
     
     /// Assert validate function ---------------------------------------
