@@ -14,7 +14,6 @@
  * @brief Memory Layout for data associated with a plane
  * ID   : The id of the streamed row/id 
  * HOURS: The Flight hours of a given plane 
- * DAYS : The days the plane has been operational  
  */
 struct Sensor
 {
@@ -32,16 +31,16 @@ struct SensorTable
     // 8 bytes SensorTable struct 
 };
 
-struct Cache
+struct LRUCache
 {
     struct SensorTable *table;
     struct Sensor *old;
     struct Sensor *new;
-    size_t max_memory;
     size_t memory_allocated;
-    size_t max_sensors;
+    size_t max_memory;
+    size_t sensor_buckets;
     size_t sensors_count;
-    // 48 bytes Cache struct 
+    // 56 bytes Cache struct 
 };
 
 
@@ -56,11 +55,28 @@ struct Cache
  * greater than 0 and at least the same size of the 
  * Sensor struct
  *
- * @paran capacity size_t
+ * @param capacity size_t
  * @return bool true on success false othewise
  */
 bool validate(size_t capacity);
 
+
+/**
+ * @brief Inits the LRUCache
+ *
+ * @param chace LRUCache double pointer
+ * @param capacity size_t
+ * @return void
+ */
+void init(struct LRUCache **cache, size_t capacity);
+
+/**
+ * @brief Destroys all previous allocated objects
+ *
+ * @param cache LRUCache struct double pointer 
+ * @return void
+ */
+void destroy(struct LRUCache **cache);
 
 /// TESTING API  -------------------------------------------------------
 
@@ -70,7 +86,7 @@ int main(void)
     
     assert(sizeof(struct Sensor) == 32);
     assert(sizeof(struct SensorTable) == 8);
-    assert(sizeof(struct Cache) == 56);
+    assert(sizeof(struct LRUCache) == 56);
     /// ----------------------------------------------------------------
     
     /// Assert validate function ---------------------------------------
@@ -104,6 +120,27 @@ int main(void)
     assert(MAX_SENSOR_BUCKETS == 67108864);
     /// ----------------------------------------------------------------
 
+    /// Assert LRUCache init -------------------------------------------
+    
+    // assert LRUCache init valid cache 
+    struct LRUCache *cache = NULL;
+    init(&cache, 128);
+    assert(cache != NULL);
+    assert(cache->sensor_buckets == 4);
+    assert(cache->max_memory == 128);
+    assert(cache->memory_allocated == 0); 
+    assert(cache->sensors_count == 0); 
+    destroy(&cache);
+    // assert LRUCache init invalid cache 
+    init(NULL, 64);
+    assert(cache == NULL);
+    // assert passing invalid capacity
+    struct LRUCache *bad;
+    init(&bad, 50);
+    assert(bad == NULL);
+    /// ----------------------------------------------------------------
+
+
     return 0;
 }
 
@@ -116,4 +153,65 @@ bool validate(size_t capacity)
         (capacity >= sizeof(struct Sensor) && 
         (capacity <= MAX_SYS_MEMORY)
     );
+}
+
+
+void init(struct LRUCache **cache, size_t capacity) {
+
+    if (cache == NULL) return;
+    *cache = NULL;
+    
+    if (!validate(capacity)) return;
+    
+    // alloc the LRUCache
+    struct LRUCache *new_cache = (struct LRUCache *)calloc(1, sizeof(struct LRUCache));
+    if (new_cache == NULL) return;
+
+    // alloc the SensorTable
+    new_cache->table = (struct SensorTable *)calloc(1, sizeof(struct SensorTable));
+    if (new_cache->table == NULL)
+    {
+        free(new_cache);
+        return;
+    }
+
+    size_t sensor_buckets_count = CALC_SENSOR_BUCKETS(capacity);
+
+    // alloc the SensorTable's buffer 
+    new_cache->table->buffer = (struct Sensor **)calloc(sensor_buckets_count, sizeof(struct Sensor *));
+    if (new_cache->table->buffer == NULL)
+    {
+        free(new_cache->table);
+        free(new_cache);
+        return;
+    }
+
+    new_cache->old = NULL;
+    new_cache->new = NULL;
+    new_cache->memory_allocated = 0;
+    new_cache->max_memory = capacity;
+    new_cache->sensor_buckets = sensor_buckets_count;
+    new_cache->sensors_count = 0;
+    
+    *cache = new_cache;
+}
+
+void destroy(struct LRUCache **cache)
+{
+    if (cache == NULL || *cache == NULL) return;
+
+    struct LRUCache *target = *cache;
+
+    struct Sensor *current = target->old;
+    while (current != NULL)
+    {
+        struct Sensor *next_sensor = current->next;
+        free(current);
+        current = next_sensor;
+    }
+
+    free(target->table->buffer);
+    free(target->table);
+    free(target);
+    *cache = NULL;
 }
